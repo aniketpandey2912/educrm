@@ -14,6 +14,7 @@ export const paths = {
           },
         },
         '401': { description: 'Missing or invalid token' },
+        '403': { description: 'Insufficient role' },
       },
     },
   },
