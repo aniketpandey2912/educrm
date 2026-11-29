@@ -2,11 +2,12 @@
 import 'dotenv/config';
 import express from 'express';
 import mongoose from 'mongoose';
+import swaggerUi from 'swagger-ui-express';
 
 // internal imports - middleware
 import { corsMiddleware } from './middleware/cors.middleware';
 import { morganMiddleware } from './middleware/morgan.middleware';
-import { helmetMiddleware } from './middleware/helmet.middleware';
+import { helmetMiddleware, swaggerCspMiddleware } from './middleware/helmet.middleware';
 import { errorMiddleware } from './middleware/error.middleware';
 import { apiRateLimiterMiddleware } from './middleware/rate-limit.middleware';
 
@@ -17,12 +18,20 @@ import studentRouter from './routes/student.routes';
 import adminRouter from './routes/admin.routes';
 import supportStaffRouter from './routes/support-staff.routes';
 
+// internal imports - docs
+import { openApiDocument } from './docs/openapi';
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
 
 // Middleware
-app.use(helmetMiddleware);
+// Only the Swagger UI gets a relaxed CSP; API routes, including the OpenAPI JSON, retain the strict policy.
+app.use((req, res, next) =>
+  req.path === '/api/docs' || req.path.startsWith('/api/docs/')
+    ? next()
+    : helmetMiddleware(req, res, next),
+);
 app.use(corsMiddleware);
 app.use(morganMiddleware);
 app.use(express.json());
@@ -32,6 +41,12 @@ app.use(apiRateLimiterMiddleware);
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'OK' });
 });
+
+// API docs
+app.get('/api/docs.json', (req, res) => {
+  res.status(200).json(openApiDocument);
+});
+app.use('/api/docs', swaggerCspMiddleware, swaggerUi.serve, swaggerUi.setup(openApiDocument));
 
 // Routers
 app.use('/api/auth', authRouter);
